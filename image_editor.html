@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Bitumen Sample Editor</title>
+<style>
+
+:root{
+  --bg: #121316;
+  --bg-panel: #191b1f;
+  --bg-panel-2: #202226;
+  --border: #2b2e34;
+  --text: #e7e5e0;
+  --text-muted: #85898f;
+  --text-dim: #565a60;
+  --teal: #33d0be;
+  --violet: #9b7cf0;
+  --amber: #dba05c;
+  --danger: #d9695a;
+  --sheen: linear-gradient(120deg, var(--teal), var(--violet) 55%, var(--amber));
+}
+
+*{ box-sizing:border-box; }
+
+html,body{
+  margin:0; padding:0; height:100%;
+  background:var(--bg); color:var(--text);
+  font-family:'Space Grotesk', system-ui, sans-serif;
+  overflow:hidden;
+}
+
+.app{ display:flex; flex-direction:column; height:100vh; }
+
+/* ---------- header ---------- */
+header{
+  display:flex; align-items:center; justify-content:space-between;
+  padding:14px 20px;
+  border-bottom:1px solid var(--border);
+  background:var(--bg-panel);
+  flex-shrink:0;
+}
+.brand{ display:flex; align-items:center; gap:12px; }
+.brand-mark{
+  width:30px; height:30px; border-radius:6px;
+  background: var(--sheen);
+  background-size:200% 200%;
+  animation: sheenshift 6s ease infinite;
+  flex-shrink:0;
+}
+@keyframes sheenshift{
+  0%{ background-position:0% 50%; }
+  50%{ background-position:100% 50%; }
+  100%{ background-position:0% 50%; }
+}
+.brand h1{ font-size:15px; font-weight:600; margin:0; letter-spacing:0.2px; }
+.brand span{ display:block; font-size:11px; color:var(--text-muted); font-weight:400; margin-top:1px; }
+.header-right{ font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--text-dim); }
+
+/* ---------- main layout ---------- */
+.main{ flex:1; display:flex; min-height:0; }
+
+/* filmstrip */
+.filmstrip{
+  width:180px; flex-shrink:0;
+  background:var(--bg-panel);
+  border-right:1px solid var(--border);
+  display:flex; flex-direction:column;
+  min-height:0;
+}
+.filmstrip-header{
+  padding:12px 14px 8px; font-size:11px; text-transform:uppercase;
+  letter-spacing:0.6px; color:var(--text-dim); font-weight:600;
+}
+.filmstrip-list{ flex:1; overflow-y:auto; padding:0 10px 10px; display:flex; flex-direction:column; gap:8px; }
+.thumb{
+  border:1px solid var(--border); border-radius:6px; overflow:hidden;
+  cursor:pointer; position:relative; background:var(--bg-panel-2);
+  transition:border-color .15s;
+}
+.thumb:hover{ border-color:var(--text-dim); }
+.thumb.active{ border-color:var(--teal); box-shadow:0 0 0 1px var(--teal); }
+.thumb img{ width:100%; height:70px; object-fit:cover; display:block; }
+.thumb .name{
+  font-size:10px; padding:4px 6px; color:var(--text-muted);
+  font-family:'IBM Plex Mono', monospace;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  border-top:1px solid var(--border);
+}
+.upload-zone{
+  margin:10px; padding:16px 8px; border:1.5px dashed var(--border);
+  border-radius:8px; text-align:center; cursor:pointer;
+  color:var(--text-dim); font-size:11px; transition:border-color .15s,color .15s;
+}
+.upload-zone:hover{ border-color:var(--teal); color:var(--teal); }
+.empty-hint{ padding:20px 14px; font-size:12px; color:var(--text-dim); line-height:1.5; }
+
+/* viewer */
+.viewer{ flex:1; display:flex; flex-direction:column; min-width:0; min-height:0; }
+.canvas-wrap{
+  flex:1; display:flex; align-items:center; justify-content:center;
+  padding:24px; min-height:0; position:relative;
+  background:
+    linear-gradient(var(--bg-panel-2) 1px, transparent 1px) 0 0/24px 24px,
+    linear-gradient(90deg, var(--bg-panel-2) 1px, transparent 1px) 0 0/24px 24px,
+    var(--bg);
+}
+#canvas{
+  max-width:100%; max-height:100%;
+  box-shadow:0 8px 30px rgba(0,0,0,0.5);
+  cursor:crosshair;
+  border-radius:2px;
+}
+.placeholder{
+  color:var(--text-dim); font-size:13px; text-align:center; max-width:280px; line-height:1.6;
+}
+
+.toolbar{
+  display:flex; align-items:center; gap:10px;
+  padding:12px 20px; border-top:1px solid var(--border);
+  background:var(--bg-panel); flex-shrink:0; flex-wrap:wrap;
+}
+button{
+  font-family:'Space Grotesk', sans-serif;
+  font-size:12.5px; font-weight:500;
+  padding:8px 14px; border-radius:6px;
+  border:1px solid var(--border);
+  background:var(--bg-panel-2); color:var(--text);
+  cursor:pointer; transition:all .15s;
+}
+button:hover:not(:disabled){ border-color:var(--text-dim); }
+button:disabled{ opacity:0.35; cursor:not-allowed; }
+button.primary{
+  background:var(--teal); border-color:var(--teal); color:#0d1210; font-weight:600;
+}
+button.primary:hover:not(:disabled){ filter:brightness(1.08); }
+button.danger-outline{ color:var(--danger); }
+button.danger-outline:hover:not(:disabled){ border-color:var(--danger); }
+.spacer{ flex:1; }
+.toolbar-hint{ font-size:11px; color:var(--text-dim); font-family:'IBM Plex Mono', monospace; }
+
+/* info panel */
+.info-panel{
+  width:230px; flex-shrink:0;
+  background:var(--bg-panel);
+  border-left:1px solid var(--border);
+  padding:16px; overflow-y:auto;
+}
+.info-panel h2{
+  font-size:11px; text-transform:uppercase; letter-spacing:0.6px;
+  color:var(--text-dim); font-weight:600; margin:0 0 10px;
+}
+.info-row{
+  display:flex; justify-content:space-between; align-items:baseline;
+  padding:6px 0; border-bottom:1px solid var(--border);
+  font-size:12px;
+}
+.info-row .k{ color:var(--text-muted); }
+.info-row .v{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--text); }
+.section{ margin-bottom:22px; }
+.crop-field{ margin-bottom:8px; }
+.crop-field label{ display:block; font-size:10.5px; color:var(--text-dim); margin-bottom:3px; font-family:'IBM Plex Mono', monospace;}
+.crop-field input{
+  width:100%; background:var(--bg-panel-2); border:1px solid var(--border);
+  color:var(--text); font-family:'IBM Plex Mono', monospace; font-size:12px;
+  padding:6px 8px; border-radius:5px;
+}
+.crop-field input:focus{ outline:none; border-color:var(--teal); }
+.crop-grid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+
+input[type=file]{ display:none; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div>
+        <h1>Bitumen Sample Editor
+          <span>Image display &amp; crop tool — purity dataset prep</span>
+        </h1>
+      </div>
+    </div>
+    <div class="header-right" id="header-status">no images loaded</div>
+  </header>
+
+  <div class="main">
+
+    <!-- filmstrip -->
+    <aside class="filmstrip">
+      <div class="filmstrip-header">Sample queue</div>
+      <div class="filmstrip-list" id="filmstrip-list"></div>
+      <label class="upload-zone" for="file-input">+ Add image(s)</label>
+      <input type="file" id="file-input" accept="image/*" multiple>
+    </aside>
+
+    <!-- viewer -->
+    <div class="viewer">
+      <div class="canvas-wrap" id="canvas-wrap">
+        <div class="placeholder" id="placeholder">
+          No sample loaded yet.<br>Add one or more images from the queue panel to begin.
+        </div>
+        <canvas id="canvas" style="display:none;"></canvas>
+      </div>
+      <div class="toolbar">
+        <button id="btn-reset" disabled>Reset crop</button>
+        <button id="btn-apply" disabled>Apply crop</button>
+        <button id="btn-download" class="primary" disabled>Download PNG</button>
+        <div class="spacer"></div>
+        <span class="toolbar-hint" id="toolbar-hint">drag on the image to draw a crop region</span>
+      </div>
+    </div>
+
+    <!-- info panel -->
+    <aside class="info-panel">
+      <div class="section">
+        <h2>Sample</h2>
+        <div class="info-row"><span class="k">file</span><span class="v" id="info-name">—</span></div>
+        <div class="info-row"><span class="k">width</span><span class="v" id="info-w">—</span></div>
+        <div class="info-row"><span class="k">height</span><span class="v" id="info-h">—</span></div>
+      </div>
+      <div class="section">
+        <h2>Crop region (px)</h2>
+        <div class="crop-grid">
+          <div class="crop-field"><label>X</label><input type="number" id="crop-x" min="0"></div>
+          <div class="crop-field"><label>Y</label><input type="number" id="crop-y" min="0"></div>
+          <div class="crop-field"><label>W</label><input type="number" id="crop-w" min="1"></div>
+          <div class="crop-field"><label>H</label><input type="number" id="crop-h" min="1"></div>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+</div>
+
+<script>
+(function(){
+  // ---------------- state ----------------
+  const samples = [];      // { name, img(HTMLImageElement), naturalW, naturalH }
+  let currentIndex = -1;
+  let crop = null;         // {x,y,w,h} in NATURAL image pixel coordinates
+  let drag = null;         // active drag/resize operation
+
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const placeholder = document.getElementById('placeholder');
+  const fileInput = document.getElementById('file-input');
+  const filmstripList = document.getElementById('filmstrip-list');
+  const headerStatus = document.getElementById('header-status');
+  const toolbarHint = document.getElementById('toolbar-hint');
+
+  const btnReset = document.getElementById('btn-reset');
+  const btnApply = document.getElementById('btn-apply');
+  const btnDownload = document.getElementById('btn-download');
+
+  const infoName = document.getElementById('info-name');
+  const infoW = document.getElementById('info-w');
+  const infoH = document.getElementById('info-h');
+  const cropXInput = document.getElementById('crop-x');
+  const cropYInput = document.getElementById('crop-y');
+  const cropWInput = document.getElementById('crop-w');
+  const cropHInput = document.getElementById('crop-h');
+
+  // display scale: natural px -> canvas px
+  let scale = 1;
+
+  // ---------------- file loading ----------------
+  fileInput.addEventListener('change', (e) => {
+    const files = Array.from(e.target.files || []);
+    files.forEach(loadFile);
+    fileInput.value = '';
+  });
+
+  function loadFile(file){
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        samples.push({ name:file.name, img, naturalW:img.naturalWidth, naturalH:img.naturalHeight });
+        renderFilmstrip();
+        if (currentIndex === -1) selectSample(samples.length - 1);
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function renderFilmstrip(){
+    filmstripList.innerHTML = '';
+    if (samples.length === 0){
+      const hint = document.createElement('div');
+      hint.className = 'empty-hint';
+      hint.textContent = 'No samples yet. Add JPG/PNG/TIFF images of bitumen samples to begin.';
+      filmstripList.appendChild(hint);
+      return;
+    }
+    samples.forEach((s, i) => {
+      const div = document.createElement('div');
+      div.className = 'thumb' + (i === currentIndex ? ' active' : '');
+      div.innerHTML = `<img src="${s.img.src}"><div class="name">${escapeHtml(s.name)}</div>`;
+      div.addEventListener('click', () => selectSample(i));
+      filmstripList.appendChild(div);
+    });
+    headerStatus.textContent = `${samples.length} sample${samples.length === 1 ? '' : 's'} loaded — viewing ${currentIndex + 1}/${samples.length}`;
+  }
+
+  function escapeHtml(s){
+    return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function selectSample(i){
+    currentIndex = i;
+    crop = null;
+    const s = samples[i];
+    placeholder.style.display = 'none';
+    canvas.style.display = 'block';
+    draw();
+    infoName.textContent = s.name;
+    infoW.textContent = s.naturalW + ' px';
+    infoH.textContent = s.naturalH + ' px';
+    updateCropFields();
+    updateButtons();
+    renderFilmstrip();
+  }
+
+  // ---------------- drawing ----------------
+  function draw(){
+    if (currentIndex === -1) return;
+    const s = samples[currentIndex];
+    const wrap = document.getElementById('canvas-wrap');
+    const maxW = wrap.clientWidth - 48;
+    const maxH = wrap.clientHeight - 48;
+    scale = Math.min(maxW / s.naturalW, maxH / s.naturalH, 1);
+    if (scale <= 0 || !isFinite(scale)) scale = 1;
+
+    canvas.width = Math.round(s.naturalW * scale);
+    canvas.height = Math.round(s.naturalH * scale);
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(s.img, 0, 0, canvas.width, canvas.height);
+
+    if (crop){
+      const x = crop.x * scale, y = crop.y * scale, w = crop.w * scale, h = crop.h * scale;
+      // dim outside crop
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(0, 0, canvas.width, y);
+      ctx.fillRect(0, y+h, canvas.width, canvas.height - (y+h));
+      ctx.fillRect(0, y, x, h);
+      ctx.fillRect(x+w, y, canvas.width - (x+w), h);
+
+      // crop border with sheen gradient
+      const grad = ctx.createLinearGradient(x, y, x+w, y+h);
+      grad.addColorStop(0, '#33d0be');
+      grad.addColorStop(0.55, '#9b7cf0');
+      grad.addColorStop(1, '#dba05c');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, w, h);
+
+      // handles
+      const handles = handlePositions(x,y,w,h);
+      ctx.fillStyle = '#ffffff';
+      Object.values(handles).forEach(p => {
+        ctx.fillRect(p.x - 4, p.y - 4, 8, 8);
+      });
+    }
+  }
+
+  function handlePositions(x,y,w,h){
+    return {
+      nw:{x:x,     y:y},     n:{x:x+w/2, y:y},     ne:{x:x+w, y:y},
+      w :{x:x,     y:y+h/2},                        e :{x:x+w, y:y+h/2},
+      sw:{x:x,     y:y+h},   s:{x:x+w/2, y:y+h},   se:{x:x+w, y:y+h}
+    };
+  }
+
+  window.addEventListener('resize', draw);
+
+  // ---------------- mouse interaction ----------------
+  function canvasPos(e){
+    const rect = canvas.getBoundingClientRect();
+    return { x:(e.clientX - rect.left), y:(e.clientY - rect.top) };
+  }
+
+  function toNatural(p){ return { x: p.x / scale, y: p.y / scale }; }
+
+  function hitTestHandle(p){
+    if (!crop) return null;
+    const x = crop.x*scale, y = crop.y*scale, w = crop.w*scale, h = crop.h*scale;
+    const handles = handlePositions(x,y,w,h);
+    for (const [name, hp] of Object.entries(handles)){
+      if (Math.abs(p.x - hp.x) <= 7 && Math.abs(p.y - hp.y) <= 7) return name;
+    }
+    if (p.x > x && p.x < x+w && p.y > y && p.y < y+h) return 'move';
+    return null;
+  }
+
+  canvas.addEventListener('mousedown', (e) => {
+    if (currentIndex === -1) return;
+    const p = canvasPos(e);
+    const hit = crop ? hitTestHandle(p) : null;
+    const s = samples[currentIndex];
+
+    if (hit){
+      drag = { mode:hit, startP:p, startCrop:{...crop} };
+    } else {
+      const nat = toNatural(p);
+      crop = { x: clamp(nat.x,0,s.naturalW), y: clamp(nat.y,0,s.naturalH), w:0, h:0 };
+      drag = { mode:'se', startP:p, startCrop:{...crop}, drawing:true, anchor:{x:crop.x,y:crop.y} };
+    }
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!drag || currentIndex === -1) return;
+    const s = samples[currentIndex];
+    const p = canvasPos(e);
+    const nat = toNatural(p);
+    const nx = clamp(nat.x, 0, s.naturalW);
+    const ny = clamp(nat.y, 0, s.naturalH);
+
+    if (drag.drawing){
+      const ax = drag.anchor.x, ay = drag.anchor.y;
+      crop.x = Math.min(ax, nx); crop.y = Math.min(ay, ny);
+      crop.w = Math.abs(nx - ax); crop.h = Math.abs(ny - ay);
+    } else if (drag.mode === 'move'){
+      const dx = (p.x - drag.startP.x) / scale;
+      const dy = (p.y - drag.startP.y) / scale;
+      crop.x = clamp(drag.startCrop.x + dx, 0, s.naturalW - drag.startCrop.w);
+      crop.y = clamp(drag.startCrop.y + dy, 0, s.naturalH - drag.startCrop.h);
+    } else {
+      resizeCrop(drag.mode, drag.startCrop, nx, ny, s);
+    }
+    draw();
+    updateCropFields();
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (drag && crop && (crop.w < 2 || crop.h < 2)) crop = null; // discard degenerate crop
+    drag = null;
+    updateButtons();
+    draw();
+  });
+
+  function resizeCrop(mode, start, nx, ny, s){
+    let {x,y,w,h} = start;
+    let x2 = x+w, y2 = y+h;
+    if (mode.includes('n')) y = Math.min(ny, y2 - 1);
+    if (mode.includes('s')) y2 = Math.max(ny, y + 1);
+    if (mode.includes('w')) x = Math.min(nx, x2 - 1);
+    if (mode.includes('e')) x2 = Math.max(nx, x + 1);
+    crop.x = clamp(x, 0, s.naturalW);
+    crop.y = clamp(y, 0, s.naturalH);
+    crop.w = clamp(x2, 0, s.naturalW) - crop.x;
+    crop.h = clamp(y2, 0, s.naturalH) - crop.y;
+  }
+
+  function clamp(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
+
+  // ---------------- info panel <-> crop sync ----------------
+  function updateCropFields(){
+    if (crop){
+      cropXInput.value = Math.round(crop.x);
+      cropYInput.value = Math.round(crop.y);
+      cropWInput.value = Math.round(crop.w);
+      cropHInput.value = Math.round(crop.h);
+    } else {
+      cropXInput.value = ''; cropYInput.value = ''; cropWInput.value = ''; cropHInput.value = '';
+    }
+  }
+
+  [cropXInput, cropYInput, cropWInput, cropHInput].forEach(inp => {
+    inp.addEventListener('change', () => {
+      if (currentIndex === -1) return;
+      const s = samples[currentIndex];
+      if (!crop) crop = { x:0, y:0, w:s.naturalW, h:s.naturalH };
+      crop.x = clamp(Number(cropXInput.value) || 0, 0, s.naturalW - 1);
+      crop.y = clamp(Number(cropYInput.value) || 0, 0, s.naturalH - 1);
+      crop.w = clamp(Number(cropWInput.value) || 1, 1, s.naturalW - crop.x);
+      crop.h = clamp(Number(cropHInput.value) || 1, 1, s.naturalH - crop.y);
+      updateCropFields();
+      updateButtons();
+      draw();
+    });
+  });
+
+  // ---------------- toolbar actions ----------------
+  btnReset.addEventListener('click', () => {
+    crop = null;
+    updateCropFields();
+    updateButtons();
+    draw();
+  });
+
+  btnApply.addEventListener('click', () => {
+    if (!crop || currentIndex === -1) return;
+    const s = samples[currentIndex];
+    const off = document.createElement('canvas');
+    off.width = Math.round(crop.w);
+    off.height = Math.round(crop.h);
+    const offCtx = off.getContext('2d');
+    offCtx.drawImage(s.img, crop.x, crop.y, crop.w, crop.h, 0, 0, off.width, off.height);
+
+    const newImg = new Image();
+    newImg.onload = () => {
+      s.img = newImg;
+      s.naturalW = off.width;
+      s.naturalH = off.height;
+      crop = null;
+      infoW.textContent = s.naturalW + ' px';
+      infoH.textContent = s.naturalH + ' px';
+      updateCropFields();
+      updateButtons();
+      draw();
+      renderFilmstrip();
+    };
+    newImg.src = off.toDataURL('image/png');
+  });
+
+  btnDownload.addEventListener('click', () => {
+    if (currentIndex === -1) return;
+    const s = samples[currentIndex];
+    let sourceCanvas;
+    if (crop){
+      sourceCanvas = document.createElement('canvas');
+      sourceCanvas.width = Math.round(crop.w);
+      sourceCanvas.height = Math.round(crop.h);
+      sourceCanvas.getContext('2d').drawImage(
+        s.img, crop.x, crop.y, crop.w, crop.h, 0, 0, sourceCanvas.width, sourceCanvas.height
+      );
+    } else {
+      sourceCanvas = document.createElement('canvas');
+      sourceCanvas.width = s.naturalW;
+      sourceCanvas.height = s.naturalH;
+      sourceCanvas.getContext('2d').drawImage(s.img, 0, 0);
+    }
+    const baseName = s.name.replace(/\.[^/.]+$/, '');
+    const suffix = crop ? '_cropped' : '';
+    const a = document.createElement('a');
+    a.href = sourceCanvas.toDataURL('image/png');
+    a.download = `${baseName}${suffix}.png`;
+    a.click();
+  });
+
+  function updateButtons(){
+    const hasImage = currentIndex !== -1;
+    btnReset.disabled = !hasImage || !crop;
+    btnApply.disabled = !hasImage || !crop;
+    btnDownload.disabled = !hasImage;
+    toolbarHint.textContent = crop
+      ? `crop: ${Math.round(crop.w)} × ${Math.round(crop.h)} px at (${Math.round(crop.x)}, ${Math.round(crop.y)})`
+      : 'drag on the image to draw a crop region';
+  }
+
+  renderFilmstrip();
+})();
+</script>
+</body>
+</html>

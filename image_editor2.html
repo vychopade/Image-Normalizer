@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bitumen Sample Editor</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+ 
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3248;
+    --border2: #3d4260;
+    --text: #e8eaf6;
+    --text2: #8b90b8;
+    --text3: #555a80;
+    --accent: #5c6bc0;
+    --accent-light: #7986cb;
+    --accent-bg: #1e2340;
+    --success: #26a69a;
+    --warn: #ef8c3e;
+    --danger: #e57373;
+    --crop-handle: rgba(255,255,255,0.9);
+    --font: 'Inter', system-ui, sans-serif;
+    --radius: 6px;
+  }
+ 
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-size: 13px;
+  }
+ 
+  /* ─── Header ─── */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 16px;
+    height: 48px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .logo svg { opacity: 0.8; }
+  .logo-dot { color: var(--accent-light); }
+  header .spacer { flex: 1; }
+  .stats-bar {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+  .stat { color: var(--text2); font-size: 12px; }
+  .stat span { color: var(--text); font-weight: 500; }
+ 
+  /* ─── Layout ─── */
+  .workspace {
+    display: grid;
+    grid-template-columns: 220px 1fr 260px;
+    flex: 1;
+    overflow: hidden;
+  }
+ 
+  /* ─── Sidebar ─── */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .sidebar-header {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sidebar-title { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text2); }
+  .image-list { flex: 1; overflow-y: auto; padding: 4px; }
+  .image-list::-webkit-scrollbar { width: 4px; }
+  .image-list::-webkit-scrollbar-track { background: transparent; }
+  .image-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+ 
+  .image-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    border: 1px solid transparent;
+    margin-bottom: 2px;
+    transition: background 0.1s;
+  }
+  .image-item:hover { background: var(--surface2); }
+  .image-item.active { background: var(--accent-bg); border-color: var(--accent); }
+  .image-item.cropped { border-left: 2px solid var(--success); }
+  .img-thumb {
+    width: 36px;
+    height: 28px;
+    object-fit: cover;
+    border-radius: 3px;
+    background: var(--surface2);
+    flex-shrink: 0;
+    display: block;
+  }
+  .img-thumb-placeholder {
+    width: 36px;
+    height: 28px;
+    border-radius: 3px;
+    background: var(--border);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text3);
+    font-size: 10px;
+  }
+  .img-info { flex: 1; min-width: 0; }
+  .img-name { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .img-meta { font-size: 10px; color: var(--text3); margin-top: 1px; }
+  .img-badge {
+    font-size: 9px;
+    padding: 2px 5px;
+    border-radius: 3px;
+    background: var(--success);
+    color: #fff;
+    font-weight: 600;
+    flex-shrink: 0;
+    opacity: 0;
+  }
+  .image-item.cropped .img-badge { opacity: 1; }
+ 
+  .sidebar-footer {
+    padding: 10px 12px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+ 
+  /* ─── Canvas Area ─── */
+  .canvas-area {
+    background: #080a10;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .canvas-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .tool-group {
+    display: flex;
+    gap: 2px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 2px;
+  }
+  .tool-btn {
+    background: none;
+    border: none;
+    color: var(--text2);
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 0.1s, color 0.1s;
+    font-family: var(--font);
+    white-space: nowrap;
+  }
+  .tool-btn:hover { background: var(--surface2); color: var(--text); }
+  .tool-btn.active { background: var(--accent-bg); color: var(--accent-light); }
+  .tool-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; flex-shrink: 0; }
+  .tool-label { font-size: 11px; color: var(--text3); }
+ 
+  .canvas-wrap {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+ 
+  #canvas-container {
+    position: relative;
+    display: inline-block;
+    cursor: crosshair;
+    user-select: none;
+  }
+  #canvas-container.mode-view { cursor: default; }
+  #main-canvas {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+  }
+  #crop-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+ 
+  /* Crop box */
+  .crop-shield {
+    position: absolute;
+    background: rgba(0,0,0,0.55);
+    pointer-events: none;
+  }
+  #crop-box {
+    position: absolute;
+    border: 1.5px solid #fff;
+    box-shadow: 0 0 0 9999px rgba(0,0,0,0.5);
+    cursor: move;
+    pointer-events: all;
+  }
+  #crop-box.hidden { display: none; }
+  .crop-handle {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    background: #fff;
+    border: 1px solid rgba(0,0,0,0.4);
+    border-radius: 2px;
+  }
+  .crop-handle.tl { top: -5px; left: -5px; cursor: nw-resize; }
+  .crop-handle.tr { top: -5px; right: -5px; cursor: ne-resize; }
+  .crop-handle.bl { bottom: -5px; left: -5px; cursor: sw-resize; }
+  .crop-handle.br { bottom: -5px; right: -5px; cursor: se-resize; }
+  .crop-handle.tm { top: -5px; left: calc(50% - 5px); cursor: n-resize; }
+  .crop-handle.bm { bottom: -5px; left: calc(50% - 5px); cursor: s-resize; }
+  .crop-handle.ml { top: calc(50% - 5px); left: -5px; cursor: w-resize; }
+  .crop-handle.mr { top: calc(50% - 5px); right: -5px; cursor: e-resize; }
+  .crop-info {
+    position: absolute;
+    bottom: -24px;
+    left: 0;
+    font-size: 11px;
+    color: #fff;
+    background: rgba(0,0,0,0.7);
+    padding: 2px 6px;
+    border-radius: 3px;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  #canvas-hint {
+    position: absolute;
+    color: var(--text3);
+    font-size: 13px;
+    text-align: center;
+    pointer-events: none;
+  }
+ 
+  /* ─── Right Panel ─── */
+  .right-panel {
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .right-panel::-webkit-scrollbar { width: 4px; }
+  .right-panel::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+ 
+  .panel-section {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .panel-section-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text2);
+    margin-bottom: 10px;
+  }
+ 
+  /* Aspect ratio grid */
+  .ratio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .ratio-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    border-radius: var(--radius);
+    padding: 7px 6px;
+    font-size: 11px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.1s;
+    font-family: var(--font);
+  }
+  .ratio-btn:hover { border-color: var(--border2); color: var(--text); }
+  .ratio-btn.active { background: var(--accent-bg); border-color: var(--accent); color: var(--accent-light); }
+  .ratio-label { font-weight: 600; display: block; font-size: 12px; }
+  .ratio-sublabel { font-size: 10px; color: var(--text3); display: block; margin-top: 1px; }
+  .ratio-btn.active .ratio-sublabel { color: var(--accent); }
+ 
+  /* Custom ratio inputs */
+  .custom-ratio { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  .custom-ratio input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: var(--radius);
+    padding: 5px 8px;
+    font-size: 12px;
+    font-family: var(--font);
+    width: 0;
+    text-align: center;
+  }
+  .custom-ratio input:focus { outline: none; border-color: var(--accent); }
+  .custom-ratio span { color: var(--text3); font-size: 14px; }
+ 
+  /* Crop details */
+  .coord-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .coord-field label { font-size: 10px; color: var(--text3); display: block; margin-bottom: 3px; }
+  .coord-field input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: var(--radius);
+    padding: 5px 8px;
+    font-size: 12px;
+    font-family: var(--font);
+    text-align: center;
+  }
+  .coord-field input:focus { outline: none; border-color: var(--accent); }
+ 
+  /* Buttons */
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-radius: var(--radius);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    font-family: var(--font);
+    transition: all 0.1s;
+    width: 100%;
+  }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { background: var(--accent-light); border-color: var(--accent-light); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text2);
+  }
+  .btn-secondary:hover { background: var(--border); color: var(--text); }
+  .btn-success {
+    background: var(--success);
+    border-color: var(--success);
+    color: #fff;
+  }
+  .btn-success:hover { filter: brightness(1.1); }
+  .btn-success:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-warn {
+    background: transparent;
+    border-color: var(--warn);
+    color: var(--warn);
+  }
+  .btn-warn:hover { background: rgba(239,140,62,0.1); }
+  .btn-warn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-danger {
+    background: transparent;
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+  .btn-danger:hover { background: rgba(229,115,115,0.1); }
+ 
+  .btn-row { display: flex; gap: 6px; }
+  .btn-row .btn { flex: 1; }
+ 
+  /* Progress */
+  .progress-bar {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-top: 6px;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    transition: width 0.3s;
+  }
+  .progress-label { font-size: 11px; color: var(--text2); margin-top: 4px; }
+ 
+  /* Toast */
+  #toast {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%) translateY(60px);
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    padding: 8px 16px;
+    border-radius: var(--radius);
+    font-size: 12px;
+    transition: transform 0.25s ease;
+    z-index: 100;
+    white-space: nowrap;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+ 
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 8px;
+    color: var(--text3);
+    text-align: center;
+    padding: 24px;
+  }
+  .empty-state svg { opacity: 0.3; margin-bottom: 4px; }
+  .empty-state p { font-size: 12px; line-height: 1.5; }
+ 
+  .mode-indicator {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 3px;
+    font-weight: 500;
+  }
+  .mode-indicator.crop { background: var(--accent-bg); color: var(--accent-light); }
+  .mode-indicator.view { background: var(--surface2); color: var(--text2); }
+ 
+  /* Loading overlay */
+  .loading-bar-wrap {
+    padding: 0 14px 10px;
+  }
+ 
+  input[type="file"] { display: none; }
+ 
+  /* Navigation */
+  .nav-btns { display: flex; gap: 4px; margin-left: auto; }
+  .nav-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text2);
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+  }
+  .nav-btn:hover { background: var(--surface2); color: var(--text); }
+  .nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+</style>
+</head>
+<body>
+ 
+<header>
+  <div class="logo">
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+      <rect x="1" y="1" width="16" height="16" rx="3" stroke="#5c6bc0" stroke-width="1.5"/>
+      <rect x="4" y="4" width="4" height="4" rx="1" fill="#5c6bc0" opacity="0.6"/>
+      <rect x="10" y="4" width="4" height="4" rx="1" fill="#5c6bc0" opacity="0.9"/>
+      <rect x="4" y="10" width="4" height="4" rx="1" fill="#5c6bc0" opacity="0.9"/>
+      <rect x="10" y="10" width="4" height="4" rx="1" fill="#5c6bc0" opacity="0.6"/>
+    </svg>
+    <span>Bitumen<span class="logo-dot">·</span>Crop</span>
+  </div>
+  <div class="spacer"></div>
+  <div class="stats-bar">
+    <div class="stat">Images: <span id="hdr-count">0</span></div>
+    <div class="stat">Cropped: <span id="hdr-cropped">0</span></div>
+    <div class="stat">Ready: <span id="hdr-ready">—</span></div>
+  </div>
+</header>
+ 
+<div class="workspace">
+ 
+  <!-- ─── LEFT SIDEBAR ─── -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <span class="sidebar-title">Images</span>
+    </div>
+    <div class="image-list" id="image-list">
+      <div class="empty-state">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <circle cx="8.5" cy="8.5" r="1.5"/>
+          <path d="m21 15-5-5L5 21"/>
+        </svg>
+        <p>Load a folder to begin</p>
+      </div>
+    </div>
+    <div class="sidebar-footer">
+      <button class="btn btn-secondary" onclick="document.getElementById('folder-input').click()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+        </svg>
+        Load folder
+      </button>
+      <button class="btn btn-secondary" onclick="document.getElementById('files-input').click()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        Load images
+      </button>
+      <input type="file" id="folder-input" webkitdirectory multiple accept="image/*">
+      <input type="file" id="files-input" multiple accept="image/*">
+    </div>
+  </div>
+ 
+  <!-- ─── CANVAS ─── -->
+  <div class="canvas-area">
+    <div class="canvas-toolbar">
+      <div class="tool-group">
+        <button class="tool-btn active" id="btn-crop-mode" onclick="setMode('crop')">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 2 6 6 2 6"/><polyline points="18 22 18 18 22 18"/>
+            <path d="M6 6h12v12H6z"/>
+          </svg>
+          Crop
+        </button>
+        <button class="tool-btn" id="btn-view-mode" onclick="setMode('view')">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+          </svg>
+          View
+        </button>
+      </div>
+      <div class="tool-sep"></div>
+      <span class="tool-label">Zoom:</span>
+      <button class="tool-btn" onclick="changeZoom(-0.1)">−</button>
+      <span id="zoom-label" style="font-size:12px;color:var(--text2);min-width:36px;text-align:center;">100%</span>
+      <button class="tool-btn" onclick="changeZoom(0.1)">+</button>
+      <button class="tool-btn" onclick="resetZoom()">Fit</button>
+      <div class="tool-sep"></div>
+      <span id="mode-badge" class="mode-indicator crop">Crop mode</span>
+      <div class="nav-btns">
+        <button class="nav-btn" id="prev-btn" onclick="navigate(-1)" disabled title="Previous">◀</button>
+        <button class="nav-btn" id="next-btn" onclick="navigate(1)" disabled title="Next">▶</button>
+      </div>
+    </div>
+ 
+    <div class="canvas-wrap" id="canvas-wrap">
+      <div id="canvas-hint" class="empty-state">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <circle cx="8.5" cy="8.5" r="1.5"/>
+          <path d="m21 15-5-5L5 21"/>
+        </svg>
+        <p>Load images from the sidebar<br>then select one to begin</p>
+      </div>
+      <div id="canvas-container" class="hidden">
+        <canvas id="main-canvas"></canvas>
+        <div id="crop-box" class="hidden">
+          <div class="crop-handle tl" data-handle="tl"></div>
+          <div class="crop-handle tr" data-handle="tr"></div>
+          <div class="crop-handle bl" data-handle="bl"></div>
+          <div class="crop-handle br" data-handle="br"></div>
+          <div class="crop-handle tm" data-handle="tm"></div>
+          <div class="crop-handle bm" data-handle="bm"></div>
+          <div class="crop-handle ml" data-handle="ml"></div>
+          <div class="crop-handle mr" data-handle="mr"></div>
+          <div class="crop-info" id="crop-info"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+ 
+  <!-- ─── RIGHT PANEL ─── -->
+  <div class="right-panel">
+ 
+    <!-- Aspect Ratio -->
+    <div class="panel-section">
+      <div class="panel-section-title">Aspect ratio</div>
+      <div class="ratio-grid">
+        <button class="ratio-btn" data-ratio="free" onclick="setRatio('free')">
+          <span class="ratio-label">Free</span>
+          <span class="ratio-sublabel">Any size</span>
+        </button>
+        <button class="ratio-btn active" data-ratio="1:1" onclick="setRatio('1:1')">
+          <span class="ratio-label">1 : 1</span>
+          <span class="ratio-sublabel">Square</span>
+        </button>
+        <button class="ratio-btn" data-ratio="4:3" onclick="setRatio('4:3')">
+          <span class="ratio-label">4 : 3</span>
+          <span class="ratio-sublabel">Standard</span>
+        </button>
+        <button class="ratio-btn" data-ratio="16:9" onclick="setRatio('16:9')">
+          <span class="ratio-label">16 : 9</span>
+          <span class="ratio-sublabel">Widescreen</span>
+        </button>
+        <button class="ratio-btn" data-ratio="3:2" onclick="setRatio('3:2')">
+          <span class="ratio-label">3 : 2</span>
+          <span class="ratio-sublabel">Photo</span>
+        </button>
+        <button class="ratio-btn" data-ratio="2:1" onclick="setRatio('2:1')">
+          <span class="ratio-label">2 : 1</span>
+          <span class="ratio-sublabel">Panoramic</span>
+        </button>
+      </div>
+      <div class="custom-ratio" style="margin-top:8px;">
+        <input type="number" id="ratio-w" placeholder="W" min="1" max="99" value="" style="max-width:60px;">
+        <span>:</span>
+        <input type="number" id="ratio-h" placeholder="H" min="1" max="99" value="" style="max-width:60px;">
+        <button class="btn btn-secondary" style="flex:1;" onclick="applyCustomRatio()">Set</button>
+      </div>
+    </div>
+ 
+    <!-- Crop coordinates -->
+    <div class="panel-section">
+      <div class="panel-section-title">Crop region (px)</div>
+      <div class="coord-grid">
+        <div class="coord-field">
+          <label>X (left)</label>
+          <input type="number" id="coord-x" placeholder="0" onchange="updateCropFromCoords()">
+        </div>
+        <div class="coord-field">
+          <label>Y (top)</label>
+          <input type="number" id="coord-y" placeholder="0" onchange="updateCropFromCoords()">
+        </div>
+        <div class="coord-field">
+          <label>Width</label>
+          <input type="number" id="coord-w" placeholder="—" onchange="updateCropFromCoords()">
+        </div>
+        <div class="coord-field">
+          <label>Height</label>
+          <input type="number" id="coord-h" placeholder="—" onchange="updateCropFromCoords()">
+        </div>
+      </div>
+    </div>
+ 
+    <!-- Actions -->
+    <div class="panel-section">
+      <div class="panel-section-title">Apply</div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <button class="btn btn-primary" id="btn-apply-all" onclick="applyToAll()" disabled>
+          Apply crop to all images
+        </button>
+        <button class="btn btn-secondary" id="btn-reset-crop" onclick="resetCrop()" disabled>
+          Reset this crop
+        </button>
+      </div>
+    </div>
+ 
+    <!-- Download -->
+    <div class="panel-section">
+      <div class="panel-section-title">Download</div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <button class="btn btn-success" id="btn-dl-all" onclick="downloadAll()" disabled>
+          Download all cropped
+        </button>
+        <button class="btn btn-secondary" id="btn-dl-current" onclick="downloadCurrent()" disabled>
+          Download current
+        </button>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:4px;">
+          <label style="font-size:11px;color:var(--text2);white-space:nowrap;">Format</label>
+          <select id="dl-format" style="flex:1;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:var(--radius);padding:5px 8px;font-size:12px;font-family:var(--font);">
+            <option value="png">PNG (lossless)</option>
+            <option value="jpeg">JPEG</option>
+          </select>
+        </div>
+        <div id="dl-progress" style="display:none;">
+          <div class="progress-bar"><div class="progress-fill" id="dl-fill" style="width:0%"></div></div>
+          <div class="progress-label" id="dl-label">Preparing...</div>
+        </div>
+      </div>
+    </div>
+ 
+    <!-- Image info -->
+    <div class="panel-section" id="img-info-panel" style="display:none;">
+      <div class="panel-section-title">Current image</div>
+      <div style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--text2);">
+        <div>Name: <span id="info-name" style="color:var(--text)">—</span></div>
+        <div>Size: <span id="info-size" style="color:var(--text)">—</span></div>
+        <div>Dimensions: <span id="info-dims" style="color:var(--text)">—</span></div>
+        <div>Status: <span id="info-status" style="color:var(--text)">—</span></div>
+      </div>
+    </div>
+ 
+  </div>
+</div>
+ 
+<div id="toast">Toast message</div>
+ 
+<script>
+// ─── State ───────────────────────────────────────────────────────────
+const state = {
+  images: [],        // {name, file, url, img, w, h, crop: null|{x,y,w,h}}
+  currentIdx: -1,
+  mode: 'crop',      // 'crop' | 'view'
+  ratio: '1:1',      // ratio string or 'free'
+  zoom: 1,
+  cropBox: null,     // {x, y, w, h} in canvas display coords
+  dragging: false,
+  dragType: null,    // 'new' | 'move' | handle string
+  dragStart: null,
+  cropStart: null,
+};
+ 
+const canvas = document.getElementById('main-canvas');
+const ctx = canvas.getContext('2d');
+const cropBoxEl = document.getElementById('crop-box');
+const cropInfoEl = document.getElementById('crop-info');
+const canvasContainer = document.getElementById('canvas-container');
+const canvasHint = document.getElementById('canvas-hint');
+ 
+// ─── File Loading ─────────────────────────────────────────────────────
+document.getElementById('folder-input').addEventListener('change', e => loadFiles(e.target.files));
+document.getElementById('files-input').addEventListener('change', e => loadFiles(e.target.files));
+ 
+function loadFiles(files) {
+  const imgFiles = Array.from(files).filter(f => f.type.startsWith('image/'));
+  if (!imgFiles.length) { toast('No images found'); return; }
+  imgFiles.forEach(f => {
+    const url = URL.createObjectURL(f);
+    const entry = { name: f.name, file: f, url, img: null, w: 0, h: 0, crop: null };
+    state.images.push(entry);
+    const img = new Image();
+    img.onload = () => {
+      entry.img = img;
+      entry.w = img.naturalWidth;
+      entry.h = img.naturalHeight;
+      renderSidebar();
+      updateHeader();
+    };
+    img.src = url;
+  });
+  renderSidebar();
+  updateHeader();
+  if (state.currentIdx === -1 && imgFiles.length > 0) {
+    setTimeout(() => selectImage(0), 50);
+  }
+}
+ 
+// ─── Sidebar ──────────────────────────────────────────────────────────
+function renderSidebar() {
+  const list = document.getElementById('image-list');
+  if (!state.images.length) {
+    list.innerHTML = `<div class="empty-state"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><p>Load a folder to begin</p></div>`;
+    return;
+  }
+  list.innerHTML = state.images.map((img, i) => `
+    <div class="image-item${i === state.currentIdx ? ' active' : ''}${img.crop ? ' cropped' : ''}" onclick="selectImage(${i})">
+      ${img.img ? `<img class="img-thumb" src="${img.url}" alt="">` : `<div class="img-thumb-placeholder">...</div>`}
+      <div class="img-info">
+        <div class="img-name" title="${img.name}">${img.name}</div>
+        <div class="img-meta">${img.w ? img.w + '×' + img.h : 'loading...'}</div>
+      </div>
+      <span class="img-badge">✓</span>
+    </div>
+  `).join('');
+}
+ 
+// ─── Image Selection ──────────────────────────────────────────────────
+function selectImage(idx) {
+  if (idx < 0 || idx >= state.images.length) return;
+  state.currentIdx = idx;
+  renderSidebar();
+  const entry = state.images[idx];
+ 
+  if (!entry.img) {
+    canvasContainer.classList.add('hidden');
+    canvasHint.style.display = '';
+    return;
+  }
+ 
+  canvasHint.style.display = 'none';
+  canvasContainer.classList.remove('hidden');
+ 
+  // Draw image
+  canvas.width = entry.w;
+  canvas.height = entry.h;
+  ctx.drawImage(entry.img, 0, 0);
+ 
+  fitCanvas();
+  updateNav();
+  updateImageInfo();
+ 
+  // Restore or clear crop box
+  if (entry.crop) {
+    const scale = state.zoom;
+    state.cropBox = {
+      x: entry.crop.x * scale,
+      y: entry.crop.y * scale,
+      w: entry.crop.w * scale,
+      h: entry.crop.h * scale,
+    };
+    renderCropBox();
+    updateCoordFields();
+  } else {
+    clearCropBox();
+  }
+  updateActionButtons();
+}
+ 
+function fitCanvas() {
+  const wrap = document.getElementById('canvas-wrap');
+  const entry = state.images[state.currentIdx];
+  if (!entry || !entry.img) return;
+  const wW = wrap.clientWidth - 40;
+  const wH = wrap.clientHeight - 40;
+  const scale = Math.min(1, wW / entry.w, wH / entry.h);
+  state.zoom = scale;
+  canvas.style.width = (entry.w * scale) + 'px';
+  canvas.style.height = (entry.h * scale) + 'px';
+  document.getElementById('zoom-label').textContent = Math.round(scale * 100) + '%';
+}
+ 
+function changeZoom(delta) {
+  state.zoom = Math.max(0.05, Math.min(5, state.zoom + delta));
+  const entry = state.images[state.currentIdx];
+  if (!entry || !entry.img) return;
+  canvas.style.width = (entry.w * state.zoom) + 'px';
+  canvas.style.height = (entry.h * state.zoom) + 'px';
+  document.getElementById('zoom-label').textContent = Math.round(state.zoom * 100) + '%';
+  if (state.cropBox) renderCropBox();
+}
+ 
+function resetZoom() { fitCanvas(); if (state.cropBox) renderCropBox(); }
+ 
+// ─── Mode ─────────────────────────────────────────────────────────────
+function setMode(mode) {
+  state.mode = mode;
+  document.getElementById('btn-crop-mode').classList.toggle('active', mode === 'crop');
+  document.getElementById('btn-view-mode').classList.toggle('active', mode === 'view');
+  canvasContainer.className = canvasContainer.className.replace(/mode-\w+/g, '').trim();
+  canvasContainer.classList.add('mode-' + mode);
+  const badge = document.getElementById('mode-badge');
+  badge.textContent = mode === 'crop' ? 'Crop mode' : 'View mode';
+  badge.className = 'mode-indicator ' + mode;
+}
+ 
+// ─── Ratio ────────────────────────────────────────────────────────────
+function setRatio(r) {
+  state.ratio = r;
+  document.querySelectorAll('.ratio-btn').forEach(b => b.classList.toggle('active', b.dataset.ratio === r));
+  if (state.cropBox) constrainRatio();
+}
+ 
+function getRatioValue() {
+  if (state.ratio === 'free') return null;
+  const parts = state.ratio.split(':');
+  return parseFloat(parts[0]) / parseFloat(parts[1]);
+}
+ 
+function applyCustomRatio() {
+  const w = parseFloat(document.getElementById('ratio-w').value);
+  const h = parseFloat(document.getElementById('ratio-h').value);
+  if (!w || !h || w <= 0 || h <= 0) { toast('Enter valid W and H values'); return; }
+  state.ratio = `${w}:${h}`;
+  document.querySelectorAll('.ratio-btn').forEach(b => b.classList.remove('active'));
+  toast(`Ratio set to ${w}:${h}`);
+  if (state.cropBox) constrainRatio();
+}
+ 
+function constrainRatio() {
+  const r = getRatioValue();
+  if (!r || !state.cropBox) return;
+  const cb = state.cropBox;
+  cb.h = cb.w / r;
+  const dispH = parseFloat(canvas.style.height || canvas.height);
+  if (cb.y + cb.h > dispH) { cb.h = dispH - cb.y; cb.w = cb.h * r; }
+  renderCropBox();
+  updateCoordFields();
+}
+ 
+// ─── Crop Drawing ─────────────────────────────────────────────────────
+canvasContainer.addEventListener('mousedown', onMouseDown);
+window.addEventListener('mousemove', onMouseMove);
+window.addEventListener('mouseup', onMouseUp);
+ 
+function getCanvasPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+}
+ 
+function onMouseDown(e) {
+  if (state.mode !== 'crop') return;
+  if (state.currentIdx < 0 || !state.images[state.currentIdx].img) return;
+ 
+  // Check if clicking a handle
+  const handle = e.target.dataset.handle;
+  if (handle) {
+    e.stopPropagation();
+    state.dragging = true;
+    state.dragType = handle;
+    state.dragStart = getCanvasPos(e);
+    state.cropStart = { ...state.cropBox };
+    return;
+  }
+ 
+  // Check if clicking inside crop box to move
+  if (e.target === cropBoxEl && !cropBoxEl.classList.contains('hidden')) {
+    state.dragging = true;
+    state.dragType = 'move';
+    state.dragStart = getCanvasPos(e);
+    state.cropStart = { ...state.cropBox };
+    return;
+  }
+ 
+  // Start new crop
+  if (e.target === canvas || e.target === canvasContainer) {
+    const pos = getCanvasPos(e);
+    state.dragging = true;
+    state.dragType = 'new';
+    state.dragStart = pos;
+    state.cropBox = { x: pos.x, y: pos.y, w: 0, h: 0 };
+    cropBoxEl.classList.remove('hidden');
+  }
+}
+ 
+function onMouseMove(e) {
+  if (!state.dragging || !state.cropBox) return;
+  const pos = getCanvasPos(e);
+  const dispW = parseFloat(canvas.style.width || canvas.width);
+  const dispH = parseFloat(canvas.style.height || canvas.height);
+  const dx = pos.x - state.dragStart.x;
+  const dy = pos.y - state.dragStart.y;
+  const ratio = getRatioValue();
+  const cb = state.cropBox;
+  const cs = state.cropStart;
+ 
+  if (state.dragType === 'new') {
+    let x = Math.min(state.dragStart.x, pos.x);
+    let y = Math.min(state.dragStart.y, pos.y);
+    let w = Math.abs(pos.x - state.dragStart.x);
+    let h = Math.abs(pos.y - state.dragStart.y);
+    cb.x = Math.max(0, x);
+    cb.y = Math.max(0, y);
+    if (ratio) {
+      // Constrain so both w and h fit within bounds while keeping ratio
+      const maxW = dispW - cb.x;
+      const maxH = dispH - cb.y;
+      w = Math.min(w, maxW, maxH * ratio);
+      h = w / ratio;
+    } else {
+      w = Math.min(w, dispW - cb.x);
+      h = Math.min(h, dispH - cb.y);
+    }
+    cb.w = w;
+    cb.h = h;
+  } else if (state.dragType === 'move') {
+    cb.x = Math.max(0, Math.min(cs.x + dx, dispW - cs.w));
+    cb.y = Math.max(0, Math.min(cs.y + dy, dispH - cs.h));
+    cb.w = cs.w; cb.h = cs.h;
+  } else {
+    resizeHandle(state.dragType, dx, dy, ratio, dispW, dispH, cs, cb);
+  }
+  renderCropBox();
+  updateCoordFields();
+}
+ 
+function resizeHandle(handle, dx, dy, ratio, dispW, dispH, cs, cb) {
+  // Compute unconstrained resize from drag delta
+  switch (handle) {
+    case 'br': cb.w = Math.max(10, cs.w + dx); cb.h = ratio ? cb.w / ratio : Math.max(10, cs.h + dy); break;
+    case 'bl': { let nw = Math.max(10, cs.w - dx); cb.x = cs.x + cs.w - nw; cb.w = nw; cb.h = ratio ? cb.w / ratio : Math.max(10, cs.h + dy); break; }
+    case 'tr': { cb.w = Math.max(10, cs.w + dx); let nh = ratio ? cb.w / ratio : Math.max(10, cs.h - dy); cb.y = cs.y + cs.h - nh; cb.h = nh; break; }
+    case 'tl': { let nw2 = Math.max(10, cs.w - dx); cb.x = cs.x + cs.w - nw2; cb.w = nw2; let nh2 = ratio ? cb.w / ratio : Math.max(10, cs.h - dy); cb.y = cs.y + cs.h - nh2; cb.h = nh2; break; }
+    case 'mr': cb.w = Math.max(10, cs.w + dx); if (ratio) cb.h = cb.w / ratio; break;
+    case 'ml': { let nw3 = Math.max(10, cs.w - dx); cb.x = cs.x + cs.w - nw3; cb.w = nw3; if (ratio) cb.h = cb.w / ratio; break; }
+    case 'bm': if (!ratio) { cb.h = Math.max(10, cs.h + dy); } break;
+    case 'tm': if (!ratio) { let nh3 = Math.max(10, cs.h - dy); cb.y = cs.y + cs.h - nh3; cb.h = nh3; } break;
+  }
+ 
+  if (ratio) {
+    // Clamp x/y anchors first, then derive w/h to fit within bounds while keeping ratio.
+    // Determine which corner/edge is the fixed anchor (opposite to the handle being dragged).
+    let anchorX = cb.x; // left edge by default
+    let anchorY = cb.y; // top edge by default
+    const rightAnchored  = ['bl','ml','tl'].includes(handle); // right edge is fixed
+    const bottomAnchored = ['tr','tm','tl'].includes(handle); // bottom edge is fixed
+ 
+    // Max space available from each anchor
+    const maxW = rightAnchored  ? (cs.x + cs.w)        : (dispW - cb.x);
+    const maxH = bottomAnchored ? (cs.y + cs.h)        : (dispH - cb.y);
+ 
+    // Shrink w (and h via ratio) so both fit
+    let w = Math.min(cb.w, maxW, maxH * ratio);
+    let h = w / ratio;
+ 
+    if (rightAnchored)  anchorX = cs.x + cs.w - w;
+    if (bottomAnchored) anchorY = cs.y + cs.h - h;
+ 
+    cb.x = Math.max(0, anchorX);
+    cb.y = Math.max(0, anchorY);
+    cb.w = w;
+    cb.h = h;
+  } else {
+    // Free mode: plain clamp
+    cb.x = Math.max(0, Math.min(cb.x, dispW - 1));
+    cb.y = Math.max(0, Math.min(cb.y, dispH - 1));
+    cb.w = Math.min(cb.w, dispW - cb.x);
+    cb.h = Math.min(cb.h, dispH - cb.y);
+  }
+}
+ 
+function onMouseUp() {
+  if (!state.dragging) return;
+  state.dragging = false;
+  if (state.cropBox && state.cropBox.w < 5 && state.cropBox.h < 5) {
+    clearCropBox();
+    return;
+  }
+  saveCropToEntry();
+  updateActionButtons();
+  renderSidebar();
+}
+ 
+function renderCropBox() {
+  const cb = state.cropBox;
+  if (!cb) return;
+  cropBoxEl.style.left = cb.x + 'px';
+  cropBoxEl.style.top = cb.y + 'px';
+  cropBoxEl.style.width = cb.w + 'px';
+  cropBoxEl.style.height = cb.h + 'px';
+  cropBoxEl.classList.remove('hidden');
+ 
+  // Show pixel dimensions
+  const imgW = Math.round(cb.w / state.zoom);
+  const imgH = Math.round(cb.h / state.zoom);
+  cropInfoEl.textContent = `${imgW} × ${imgH} px`;
+}
+ 
+function clearCropBox() {
+  state.cropBox = null;
+  cropBoxEl.classList.add('hidden');
+  clearCoordFields();
+}
+ 
+function saveCropToEntry() {
+  if (!state.cropBox || state.currentIdx < 0) return;
+  const cb = state.cropBox;
+  state.images[state.currentIdx].crop = {
+    x: Math.round(cb.x / state.zoom),
+    y: Math.round(cb.y / state.zoom),
+    w: Math.round(cb.w / state.zoom),
+    h: Math.round(cb.h / state.zoom),
+  };
+}
+ 
+// ─── Coord Fields ─────────────────────────────────────────────────────
+function updateCoordFields() {
+  if (!state.cropBox) return;
+  document.getElementById('coord-x').value = Math.round(state.cropBox.x / state.zoom);
+  document.getElementById('coord-y').value = Math.round(state.cropBox.y / state.zoom);
+  document.getElementById('coord-w').value = Math.round(state.cropBox.w / state.zoom);
+  document.getElementById('coord-h').value = Math.round(state.cropBox.h / state.zoom);
+}
+ 
+function clearCoordFields() {
+  ['coord-x','coord-y','coord-w','coord-h'].forEach(id => document.getElementById(id).value = '');
+}
+ 
+function updateCropFromCoords() {
+  const x = parseInt(document.getElementById('coord-x').value) || 0;
+  const y = parseInt(document.getElementById('coord-y').value) || 0;
+  const w = parseInt(document.getElementById('coord-w').value) || 0;
+  const h = parseInt(document.getElementById('coord-h').value) || 0;
+  if (!w || !h) return;
+  state.cropBox = { x: x * state.zoom, y: y * state.zoom, w: w * state.zoom, h: h * state.zoom };
+  saveCropToEntry();
+  renderCropBox();
+  updateActionButtons();
+  renderSidebar();
+}
+ 
+// ─── Apply All ────────────────────────────────────────────────────────
+function applyToAll() {
+  if (state.currentIdx < 0) return;
+  const srcCrop = state.images[state.currentIdx].crop;
+  if (!srcCrop) { toast('Set a crop first'); return; }
+ 
+  let count = 0;
+  state.images.forEach((entry, i) => {
+    if (!entry.img) return;
+    const ratio = getRatioValue();
+    let crop = { ...srcCrop };
+    // Scale crop to fit each image
+    if (crop.x + crop.w > entry.w) crop.w = entry.w - crop.x;
+    if (crop.y + crop.h > entry.h) crop.h = entry.h - crop.y;
+    if (ratio) crop.h = Math.round(crop.w / ratio);
+    if (crop.y + crop.h > entry.h) { crop.h = entry.h - crop.y; crop.w = Math.round(crop.h * ratio); }
+    crop.w = Math.max(1, crop.w); crop.h = Math.max(1, crop.h);
+    entry.crop = crop;
+    count++;
+  });
+ 
+  renderSidebar();
+  updateHeader();
+  updateActionButtons();
+  toast(`Crop applied to ${count} images`);
+}
+ 
+function resetCrop() {
+  if (state.currentIdx < 0) return;
+  state.images[state.currentIdx].crop = null;
+  clearCropBox();
+  renderSidebar();
+  updateHeader();
+  updateActionButtons();
+  toast('Crop reset');
+}
+ 
+// ─── Download ─────────────────────────────────────────────────────────
+async function downloadCurrent() {
+  if (state.currentIdx < 0) return;
+  const entry = state.images[state.currentIdx];
+  if (!entry.img) return;
+  const fmt = document.getElementById('dl-format').value;
+  const blob = await cropEntryToBlob(entry, fmt);
+  if (!blob) { toast('No crop set for this image'); return; }
+  triggerDownload(blob, stripExt(entry.name) + '.' + fmt);
+}
+ 
+async function downloadAll() {
+  const croppedImages = state.images.filter(e => e.img && e.crop);
+  if (!croppedImages.length) { toast('No cropped images to download'); return; }
+  const fmt = document.getElementById('dl-format').value;
+ 
+  document.getElementById('dl-progress').style.display = 'block';
+  const fillEl = document.getElementById('dl-fill');
+  const labelEl = document.getElementById('dl-label');
+ 
+  // Use JSZip if available, otherwise download one by one
+  if (typeof JSZip === 'undefined') {
+    for (let i = 0; i < croppedImages.length; i++) {
+      const entry = croppedImages[i];
+      labelEl.textContent = `Exporting ${i + 1} of ${croppedImages.length}…`;
+      fillEl.style.width = ((i / croppedImages.length) * 100) + '%';
+      const blob = await cropEntryToBlob(entry, fmt);
+      if (blob) triggerDownload(blob, stripExt(entry.name) + '.' + fmt);
+      await new Promise(r => setTimeout(r, 100));
+    }
+  } else {
+    const zip = new JSZip();
+    for (let i = 0; i < croppedImages.length; i++) {
+      const entry = croppedImages[i];
+      labelEl.textContent = `Packing ${i + 1} of ${croppedImages.length}…`;
+      fillEl.style.width = ((i / croppedImages.length) * 100) + '%';
+      const blob = await cropEntryToBlob(entry, fmt);
+      if (blob) zip.file(stripExt(entry.name) + '.' + fmt, blob);
+    }
+    labelEl.textContent = 'Building ZIP…';
+    fillEl.style.width = '95%';
+    const zipBlob = await zip.generateAsync({ type: 'blob' });
+    triggerDownload(zipBlob, `bitumen-crops-${Date.now()}.zip`);
+  }
+ 
+  fillEl.style.width = '100%';
+  labelEl.textContent = `Done — ${croppedImages.length} images exported`;
+  setTimeout(() => { document.getElementById('dl-progress').style.display = 'none'; }, 2000);
+  toast(`Downloaded ${croppedImages.length} images`);
+}
+ 
+function cropEntryToBlob(entry, fmt) {
+  return new Promise(resolve => {
+    if (!entry.crop || !entry.img) { resolve(null); return; }
+    const { x, y, w, h } = entry.crop;
+    const offscreen = document.createElement('canvas');
+    offscreen.width = w;
+    offscreen.height = h;
+    const octx = offscreen.getContext('2d');
+    octx.drawImage(entry.img, x, y, w, h, 0, 0, w, h);
+    const mime = fmt === 'png' ? 'image/png' : fmt === 'jpeg' ? 'image/jpeg' : 'image/webp';
+    offscreen.toBlob(resolve, mime, 0.95);
+  });
+}
+ 
+function triggerDownload(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+ 
+function stripExt(name) { return name.replace(/\.[^.]+$/, ''); }
+ 
+// ─── Load JSZip lazily ────────────────────────────────────────────────
+const jszip = document.createElement('script');
+jszip.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+document.head.appendChild(jszip);
+ 
+// ─── Navigation ───────────────────────────────────────────────────────
+function navigate(dir) {
+  const next = state.currentIdx + dir;
+  if (next >= 0 && next < state.images.length) selectImage(next);
+}
+ 
+function updateNav() {
+  document.getElementById('prev-btn').disabled = state.currentIdx <= 0;
+  document.getElementById('next-btn').disabled = state.currentIdx >= state.images.length - 1;
+}
+ 
+// ─── UI Updates ───────────────────────────────────────────────────────
+function updateHeader() {
+  document.getElementById('hdr-count').textContent = state.images.length;
+  const cropped = state.images.filter(e => e.crop).length;
+  document.getElementById('hdr-cropped').textContent = cropped;
+  const pct = state.images.length ? Math.round((cropped / state.images.length) * 100) : 0;
+  document.getElementById('hdr-ready').textContent = state.images.length ? pct + '%' : '—';
+  updateActionButtons();
+}
+ 
+function updateActionButtons() {
+  const hasImages = state.images.length > 0;
+  const hasCrop = state.currentIdx >= 0 && !!state.images[state.currentIdx]?.crop;
+  const hasCroppedAny = state.images.some(e => e.crop);
+  document.getElementById('btn-apply-all').disabled = !hasCrop || state.images.length < 2;
+  document.getElementById('btn-reset-crop').disabled = !hasCrop;
+  document.getElementById('btn-dl-all').disabled = !hasCroppedAny;
+  document.getElementById('btn-dl-current').disabled = !hasCrop;
+}
+ 
+function updateImageInfo() {
+  const panel = document.getElementById('img-info-panel');
+  if (state.currentIdx < 0) { panel.style.display = 'none'; return; }
+  panel.style.display = 'block';
+  const entry = state.images[state.currentIdx];
+  document.getElementById('info-name').textContent = entry.name;
+  document.getElementById('info-size').textContent = entry.file ? formatBytes(entry.file.size) : '—';
+  document.getElementById('info-dims').textContent = entry.w ? `${entry.w} × ${entry.h}` : '—';
+  document.getElementById('info-status').textContent = entry.crop
+    ? `Cropped (${entry.crop.w}×${entry.crop.h})`
+    : 'No crop set';
+}
+ 
+function formatBytes(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1024*1024) return (b/1024).toFixed(1) + ' KB';
+  return (b/1024/1024).toFixed(1) + ' MB';
+}
+ 
+// ─── Toast ────────────────────────────────────────────────────────────
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+}
+ 
+// ─── Keyboard shortcuts ───────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') navigate(-1);
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') navigate(1);
+  if (e.key === 'c') setMode('crop');
+  if (e.key === 'v') setMode('view');
+  if (e.key === 'Escape') clearCropBox();
+  if (e.key === 'Enter' && state.cropBox) applyToAll();
+});
+ 
+// ─── Window resize ────────────────────────────────────────────────────
+window.addEventListener('resize', () => {
+  if (state.currentIdx >= 0 && state.images[state.currentIdx]?.img) {
+    const prev = state.zoom;
+    fitCanvas();
+    if (state.cropBox) {
+      const scale = state.zoom / prev;
+      state.cropBox.x *= scale; state.cropBox.y *= scale;
+      state.cropBox.w *= scale; state.cropBox.h *= scale;
+      renderCropBox();
+    }
+  }
+});
+</script>
+</body>
+</html>
