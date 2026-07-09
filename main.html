@@ -607,37 +607,24 @@
     <!-- Aspect Ratio -->
     <div class="panel-section">
       <div class="panel-section-title">Aspect ratio</div>
-      <div class="ratio-grid">
-        <button class="ratio-btn" data-ratio="free" onclick="setRatio('free')">
+      <div style="display:flex;gap:6px;margin-bottom:8px;">
+        <button class="ratio-btn active" id="ratio-free-btn" onclick="setRatio('free')" style="flex:1;">
           <span class="ratio-label">Free</span>
           <span class="ratio-sublabel">Any size</span>
         </button>
-        <button class="ratio-btn active" data-ratio="1:1" onclick="setRatio('1:1')">
-          <span class="ratio-label">1 : 1</span>
-          <span class="ratio-sublabel">Square</span>
-        </button>
-        <button class="ratio-btn" data-ratio="4:3" onclick="setRatio('4:3')">
-          <span class="ratio-label">4 : 3</span>
-          <span class="ratio-sublabel">Standard</span>
-        </button>
-        <button class="ratio-btn" data-ratio="16:9" onclick="setRatio('16:9')">
-          <span class="ratio-label">16 : 9</span>
-          <span class="ratio-sublabel">Widescreen</span>
-        </button>
-        <button class="ratio-btn" data-ratio="3:2" onclick="setRatio('3:2')">
-          <span class="ratio-label">3 : 2</span>
-          <span class="ratio-sublabel">Photo</span>
-        </button>
-        <button class="ratio-btn" data-ratio="2:1" onclick="setRatio('2:1')">
-          <span class="ratio-label">2 : 1</span>
-          <span class="ratio-sublabel">Panoramic</span>
+        <button class="ratio-btn" id="ratio-fixed-btn" onclick="activateCustomRatio()" style="flex:1;">
+          <span class="ratio-label">Fixed</span>
+          <span class="ratio-sublabel">W : H</span>
         </button>
       </div>
-      <div class="custom-ratio" style="margin-top:8px;">
-        <input type="number" id="ratio-w" placeholder="W" min="1" max="99" value="" style="max-width:60px;">
-        <span>:</span>
-        <input type="number" id="ratio-h" placeholder="H" min="1" max="99" value="" style="max-width:60px;">
-        <button class="btn btn-secondary" style="flex:1;" onclick="applyCustomRatio()">Set</button>
+      <div id="custom-ratio-row" style="display:none;">
+        <div class="custom-ratio">
+          <input type="number" id="ratio-w" placeholder="W" min="1" max="9999" value="">
+          <span style="color:var(--text3);font-size:16px;">:</span>
+          <input type="number" id="ratio-h" placeholder="H" min="1" max="9999" value="">
+          <button class="btn btn-secondary" style="flex:1;padding:5px 8px;" onclick="applyCustomRatio()">Apply</button>
+        </div>
+        <div style="font-size:11px;color:var(--text3);margin-top:5px;" id="ratio-active-label"></div>
       </div>
     </div>
  
@@ -861,15 +848,75 @@ function setMode(mode) {
   canvasContainer.className = canvasContainer.className.replace(/mode-\w+/g, '').trim();
   canvasContainer.classList.add('mode-' + mode);
   const badge = document.getElementById('mode-badge');
-  badge.textContent = mode === 'crop' ? 'Crop mode' : 'View mode';
+  badge.textContent = mode === 'crop' ? 'Crop mode' : 'Preview mode';
   badge.className = 'mode-indicator ' + mode;
+ 
+  if (mode === 'view') {
+    renderViewMode();
+  } else {
+    // Restore full image on canvas
+    const entry = state.images[state.currentIdx];
+    if (entry && entry.img) {
+      canvas.width = entry.w;
+      canvas.height = entry.h;
+      ctx.drawImage(entry.img, 0, 0);
+      fitCanvas();
+      if (entry.crop) {
+        state.cropBox = {
+          x: entry.crop.x * state.zoom,
+          y: entry.crop.y * state.zoom,
+          w: entry.crop.w * state.zoom,
+          h: entry.crop.h * state.zoom,
+        };
+        renderCropBox();
+      }
+    }
+  }
+}
+ 
+function renderViewMode() {
+  const entry = state.images[state.currentIdx];
+  if (!entry || !entry.img) return;
+  cropBoxEl.classList.add('hidden');
+ 
+  if (!entry.crop) {
+    // No crop — show full image, dimmed, with a message overlay
+    canvas.width = entry.w;
+    canvas.height = entry.h;
+    ctx.drawImage(entry.img, 0, 0);
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(0, 0, entry.w, entry.h);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `${Math.round(entry.w * 0.035)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('No crop set — switch to Crop mode', entry.w / 2, entry.h / 2);
+    fitCanvas();
+    return;
+  }
+ 
+  const { x, y, w, h } = entry.crop;
+  canvas.width = w;
+  canvas.height = h;
+  ctx.drawImage(entry.img, x, y, w, h, 0, 0, w, h);
+  fitCanvas();
 }
  
 // ─── Ratio ────────────────────────────────────────────────────────────
 function setRatio(r) {
   state.ratio = r;
-  document.querySelectorAll('.ratio-btn').forEach(b => b.classList.toggle('active', b.dataset.ratio === r));
+  const isFree = r === 'free';
+  document.getElementById('ratio-free-btn').classList.toggle('active', isFree);
+  document.getElementById('ratio-fixed-btn').classList.toggle('active', !isFree);
+  document.getElementById('custom-ratio-row').style.display = isFree ? 'none' : 'block';
   if (state.cropBox) constrainRatio();
+}
+ 
+function activateCustomRatio() {
+  document.getElementById('ratio-free-btn').classList.remove('active');
+  document.getElementById('ratio-fixed-btn').classList.add('active');
+  document.getElementById('custom-ratio-row').style.display = 'block';
+  // If already have a valid custom ratio, keep it active; otherwise wait for Apply
 }
  
 function getRatioValue() {
@@ -881,9 +928,9 @@ function getRatioValue() {
 function applyCustomRatio() {
   const w = parseFloat(document.getElementById('ratio-w').value);
   const h = parseFloat(document.getElementById('ratio-h').value);
-  if (!w || !h || w <= 0 || h <= 0) { toast('Enter valid W and H values'); return; }
+  if (!w || !h || w <= 0 || h <= 0) { toast('Enter W and H values'); return; }
   state.ratio = `${w}:${h}`;
-  document.querySelectorAll('.ratio-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('ratio-active-label').textContent = `Active: ${w} : ${h}`;
   toast(`Ratio set to ${w}:${h}`);
   if (state.cropBox) constrainRatio();
 }
@@ -1305,3 +1352,4 @@ window.addEventListener('resize', () => {
 </script>
 </body>
 </html>
+ 
